@@ -1,5 +1,6 @@
 package io.horizontalsystems.thorchainkit
 
+import io.horizontalsystems.databasenaming.DatabaseNameResolver
 import io.horizontalsystems.thorchainkit.account.BalanceManager
 import io.horizontalsystems.thorchainkit.database.Storage
 import io.horizontalsystems.thorchainkit.database.ThorchainDatabaseManager
@@ -288,11 +289,12 @@ class ThorchainKit private constructor(
             syncInterval: Long,
             thornodeUrls: List<URL>,
             midgardUrls: List<URL>,
-            eventListenerFactory: EventListener.Factory?
+            eventListenerFactory: EventListener.Factory?,
+            nameResolver: DatabaseNameResolver = DatabaseNameResolver.Identity,
         ): ThorchainKit {
             return getInstance(
                 context, getAddress(seed, network), network, walletId, databaseKey, syncInterval, thornodeUrls, midgardUrls,
-                eventListenerFactory
+                eventListenerFactory, nameResolver
             )
         }
 
@@ -323,7 +325,8 @@ class ThorchainKit private constructor(
             syncInterval: Long,
             thornodeUrls: List<URL>,
             midgardUrls: List<URL>,
-            eventListenerFactory: EventListener.Factory?
+            eventListenerFactory: EventListener.Factory?,
+            nameResolver: DatabaseNameResolver = DatabaseNameResolver.Identity,
         ): ThorchainKit {
             require(address.prefix == network.addressPrefix) { "Address prefix mismatch: ${address.prefix}" }
             val key = validatedDatabaseKey(databaseKey)
@@ -332,7 +335,7 @@ class ThorchainKit private constructor(
                 val thornodeApiProvider = ThornodeApiProvider.create(thornodeUrls, network.protocolPath, eventListenerFactory)
                 val midgardProvider = MidgardProvider.create(midgardUrls, eventListenerFactory)
 
-                val mainDatabase = ThorchainDatabaseManager.getMainDatabase(context, network, walletId, key)
+                val mainDatabase = ThorchainDatabaseManager.getMainDatabase(context, network, walletId, key, nameResolver)
                 val storage = Storage(mainDatabase)
 
                 val balanceManager = BalanceManager(storage, network)
@@ -356,8 +359,13 @@ class ThorchainKit private constructor(
             }
         }
 
-        fun clear(context: PlatformContext, network: Network, walletId: String) {
-            ThorchainDatabaseManager.clear(context, network, walletId)
+        fun clear(
+            context: PlatformContext,
+            network: Network,
+            walletId: String,
+            nameResolver: DatabaseNameResolver = DatabaseNameResolver.Identity,
+        ) {
+            ThorchainDatabaseManager.clear(context, network, walletId, nameResolver)
         }
     }
 }

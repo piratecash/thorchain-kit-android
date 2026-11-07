@@ -30,6 +30,8 @@ kotlin {
                 api(project(":thorchainkit-proto"))
                 // Public API exposes okhttp3.EventListener.Factory (getInstance/create overloads).
                 api(libs.okhttp)
+                // Public API exposes DatabaseNameResolver.
+                api(libs.database.naming)
                 implementation(libs.hd.wallet.kit)
                 implementation(libs.secp256k1.kmp)
                 implementation(libs.retrofit)
