@@ -103,7 +103,7 @@ data class TxResponse(
     @SerializedName("raw_log") val rawLog: String?
 )
 
-// The same tx-by-hash response, read for the fee: the messages and the events the fee is derived from
+// The same tx-by-hash response, read for the fee and for what the wallet deposited
 internal data class TxDetailsResponse(
     @SerializedName("tx_response") val txResponse: TxDetails?
 )
@@ -121,7 +121,8 @@ internal data class TxDetails(
     data class Message(
         @SerializedName("@type") val type: String?,
         val amount: List<CoinResponse>?,
-        val coins: List<DepositCoin>?
+        val coins: List<DepositCoin>?,
+        val memo: String?
     )
 
     data class DepositCoin(

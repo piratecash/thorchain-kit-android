@@ -43,6 +43,10 @@ internal class Storage(
         return database.transactionDao().getPending()
     }
 
+    override fun getTransaction(hash: String): Transaction? {
+        return database.feeDao().getTransaction(hash)
+    }
+
     override fun saveTransactions(transactions: List<Transaction>): List<Transaction> {
         val storedFees = database.feeDao().getTransactionsWithFee(transactions.map { it.hash })
             .associate { it.hash to it.fee }
@@ -64,7 +68,7 @@ internal class Storage(
             database.feeDao().updateFee(hash, fee)
         }
         database.feeDao().resolveFeeLookup(hash)
-        return database.feeDao().getTransaction(hash)
+        return getTransaction(hash)
     }
 
     override fun getTransactionSyncTimestamp(): Long? {

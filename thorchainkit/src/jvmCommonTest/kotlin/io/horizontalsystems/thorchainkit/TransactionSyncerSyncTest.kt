@@ -3,6 +3,7 @@ package io.horizontalsystems.thorchainkit
 import com.google.gson.Gson
 import io.horizontalsystems.thorchainkit.ThorchainKit.SyncState
 import io.horizontalsystems.thorchainkit.database.TransactionSyncerStorage
+import io.horizontalsystems.thorchainkit.models.CoinTransfer
 import io.horizontalsystems.thorchainkit.models.Transaction
 import io.horizontalsystems.thorchainkit.network.ActionCoin
 import io.horizontalsystems.thorchainkit.network.ActionTx
@@ -35,6 +36,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+private const val AFFILIATE_SWAP_WALLET = "thor1ygzf2swhuf9dzatpyn2qpzc3lcgydw7vy6kw7q"
+private const val AFFILIATE_SWAP_HASH = "95C90EA1914E34ABEB99D319EDD7A98469F32F5A12B4CBDE6CE702F325E6AD9B"
+private const val AFFILIATE_SWAP_MEMO =
+    "=:THOR.TCY:thor1ygzf2swhuf9dzatpyn2qpzc3lcgydw7vy6kw7q:776231141/1/0:piratecash:50"
 private const val WALLET = "thor1gm00vwsfcp48enm4uv9e5dhm37jtd0ye27wrx0"
 
 private fun action(hash: String, timestamp: Long, status: String = "success", address: String = WALLET) = MidgardAction(
@@ -108,6 +113,7 @@ private class FakeSyncerStorage : TransactionSyncerStorage {
     override fun getBackfillPageToken(): String? = backfillToken
     override fun saveBackfillPageToken(token: String?) { backfillToken = token }
     override fun getPendingTransactions(): List<Transaction> = transactions.values.filter { it.isPending }
+    override fun getTransaction(hash: String): Transaction? = transactions[hash]
     override fun saveTransactions(transactions: List<Transaction>): List<Transaction> {
         val stored = transactions.map { it.copy(fee = it.fee ?: this.transactions[it.hash]?.fee) }
         saveEntered?.countDown()
@@ -145,6 +151,83 @@ class TransactionSyncerSyncTest {
         wallet, MidgardProvider(listOf(api)), ThornodeApiProvider(listOfNotNull(node, fallbackNode)),
         Network.Mainnet.assetResolver, storage
     )
+
+    private class AffiliateSwap {
+        val api = FakeMidgardApi()
+        val storage = FakeSyncerStorage()
+        val node = FakeNodeApi()
+        val stored: Transaction get() = storage.transactions.getValue(AFFILIATE_SWAP_HASH)
+
+        fun midgardReports(vararg actions: String) {
+            api.pages[null] = page(actions.map(::midgardAction), null)
+        }
+    }
+
+    private fun AffiliateSwap.syncer() = syncer(api, storage, node, AFFILIATE_SWAP_WALLET)
+
+    private fun assertSwapOfDeposit(transaction: Transaction) {
+        assertEquals(listOf(CoinTransfer(AFFILIATE_SWAP_WALLET, "THOR.RUNE", BigInteger("200000000"))), transaction.incoming)
+        assertEquals(AFFILIATE_SWAP_MEMO, transaction.memo)
+        assertTrue(CoinTransfer(AFFILIATE_SWAP_WALLET, "THOR.TCY", BigInteger("779368194")) in transaction.outgoing)
+    }
+
+    @Test
+    fun sync_midgardReportsAffiliateFeeSwap_storesTheDepositedSwap() = runBlocking {
+        val swap = AffiliateSwap()
+        swap.midgardReports(MainnetFixtures.THOR_AFFILIATE_FEE_SWAP_ACTION)
+        swap.node.responses[AFFILIATE_SWAP_HASH] = MainnetFixtures.THOR_AFFILIATE_SWAP_DEPOSIT
+
+        swap.syncer().sync()
+
+        assertSwapOfDeposit(swap.stored)
+    }
+
+    @Test
+    fun sync_affiliateFeeSwapAfterRealSwap_keepsRealSwapWithoutAskingNode() = runBlocking {
+        val swap = AffiliateSwap()
+        val syncer = swap.syncer()
+        swap.midgardReports(MainnetFixtures.THOR_AFFILIATE_SWAP_ACTION)
+        syncer.sync()
+
+        swap.midgardReports(MainnetFixtures.THOR_AFFILIATE_FEE_SWAP_ACTION)
+        syncer.sync()
+
+        assertSwapOfDeposit(swap.stored)
+        assertEquals(emptyList<String>(), swap.node.calls)
+    }
+
+    @Test
+    fun sync_nodeUnreachableForAffiliateFeeSwap_storesActionAndCorrectsItLater() = runBlocking {
+        val swap = AffiliateSwap()
+        val syncer = swap.syncer()
+        swap.midgardReports(MainnetFixtures.THOR_AFFILIATE_FEE_SWAP_ACTION)
+        swap.node.errors[AFFILIATE_SWAP_HASH] = 503
+
+        syncer.sync()
+        assertEquals("THOR.TCY", swap.stored.incoming.single().asset)
+        assertTrue(syncer.syncState is SyncState.Synced)
+
+        swap.node.errors.clear()
+        swap.node.responses[AFFILIATE_SWAP_HASH] = MainnetFixtures.THOR_AFFILIATE_SWAP_DEPOSIT
+        syncer.sync()
+        assertSwapOfDeposit(swap.stored)
+    }
+
+    @Test
+    fun sync_realSwapWithZeroAffiliateFee_asksNodeOnce() = runBlocking {
+        val swap = AffiliateSwap()
+        val zeroFeeMemo = AFFILIATE_SWAP_MEMO.replace(":50", ":0")
+        val syncer = swap.syncer()
+        swap.midgardReports(MainnetFixtures.THOR_AFFILIATE_SWAP_ACTION.replace(AFFILIATE_SWAP_MEMO, zeroFeeMemo))
+        swap.node.responses[AFFILIATE_SWAP_HASH] =
+            MainnetFixtures.THOR_AFFILIATE_SWAP_DEPOSIT.replace(AFFILIATE_SWAP_MEMO, zeroFeeMemo)
+
+        syncer.sync()
+        syncer.sync()
+
+        assertEquals(zeroFeeMemo, swap.stored.memo)
+        assertEquals(listOf(AFFILIATE_SWAP_HASH), swap.node.calls)
+    }
 
     // one sync pass as the kit runs it: history first, then the fee lookups
     private fun syncWithFees(syncer: TransactionSyncer) = runBlocking {
