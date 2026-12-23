@@ -463,6 +463,7 @@ class TransactionSyncerSyncTest {
         val nodeGate = CompletableDeferred<Unit>()
         node.gates[hash] = nodeGate
         val fees = launch(Dispatchers.IO) { syncer.syncFees() }
+        withTimeout(5_000) { while (hash !in node.calls) delay(10) }
         val saveEntered = CountDownLatch(1)
         val saveGate = CountDownLatch(1)
         storage.saveEntered = saveEntered
