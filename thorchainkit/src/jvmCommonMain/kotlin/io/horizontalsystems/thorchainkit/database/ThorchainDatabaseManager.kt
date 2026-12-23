@@ -1,6 +1,7 @@
 package io.horizontalsystems.thorchainkit.database
 
 import androidx.room.useWriterConnection
+import io.horizontalsystems.databasenaming.DatabaseNameResolver
 import io.horizontalsystems.thorchainkit.PlatformContext
 import io.horizontalsystems.thorchainkit.databaseKeyFingerprint
 import io.horizontalsystems.thorchainkit.network.Network
@@ -33,8 +34,14 @@ internal object ThorchainDatabaseManager {
 
     private val registrations = ConcurrentHashMap<String, Registration>()
 
-    fun getMainDatabase(context: PlatformContext, network: Network, walletId: String, databaseKey: ByteArray): MainDatabase {
-        val databaseName = getDatabaseName(network, walletId)
+    fun getMainDatabase(
+        context: PlatformContext,
+        network: Network,
+        walletId: String,
+        databaseKey: ByteArray,
+        nameResolver: DatabaseNameResolver = DatabaseNameResolver.Identity,
+    ): MainDatabase {
+        val databaseName = nameResolver.resolve(getDatabaseName(network, walletId))
         val registration = withValidatedKey(databaseKey) { key ->
             val fingerprint = databaseKeyFingerprint(key)
             update(context, databaseName) { slot ->
@@ -62,8 +69,13 @@ internal object ThorchainDatabaseManager {
         return checkNotNull(registration).externalDatabases.last()
     }
 
-    fun clear(context: PlatformContext, network: Network, walletId: String) {
-        val databaseName = getDatabaseName(network, walletId)
+    fun clear(
+        context: PlatformContext,
+        network: Network,
+        walletId: String,
+        nameResolver: DatabaseNameResolver = DatabaseNameResolver.Identity,
+    ) {
+        val databaseName = nameResolver.resolve(getDatabaseName(network, walletId))
         update(context, databaseName) { slot ->
             slot.closeAll()
             deleteMainDatabase(context, databaseName)

@@ -17,6 +17,8 @@ internal interface TransactionSyncerStorage {
 
     fun getPendingTransactions(): List<Transaction>
 
+    fun getTransaction(hash: String): Transaction?
+
     // Midgard carries no fee: a re-saved transaction keeps the fee already stored for it.
     // Returns the rows as stored.
     fun saveTransactions(transactions: List<Transaction>): List<Transaction>

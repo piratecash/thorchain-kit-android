@@ -9,6 +9,8 @@ room = "2.8.4"
 sqliteBundled = "2.7.0"
 sqlcipherAndroid = "4.17.0"
 sqlcipherDriver = "v0.1.0-pcash.34"
+# The naming contract is a plain jar published with bitcoin-kit.
+databaseNaming = "v0.1.0-pcash.47"
 secp256k1 = "0.24.0"
 hdWalletKit = "1.0.1"
 retrofit = "3.0.0"
@@ -31,6 +33,7 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqliteBundled" }
 sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipherAndroid" }
+database-naming = { module = "com.github.piratecash.bitcoin-kit-android:database-naming", version.ref = "databaseNaming" }
 sqlcipher-driver = { module = "com.github.piratecash.bitcoin-kit-android:sqlcipher-driver", version.ref = "sqlcipherDriver" }
 secp256k1-kmp = { module = "fr.acinq.secp256k1:secp256k1-kmp", version.ref = "secp256k1" }
 secp256k1-jni-android = { module = "fr.acinq.secp256k1:secp256k1-kmp-jni-android", version.ref = "secp256k1" }

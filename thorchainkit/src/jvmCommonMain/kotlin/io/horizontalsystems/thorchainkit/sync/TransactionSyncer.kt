@@ -136,6 +136,8 @@ class TransactionSyncer internal constructor(
     // in write order. Never held across a network call; subscribers never take it.
     private val storageMutex = Mutex()
 
+    private val depositedSwaps = DepositedSwaps(address, thornodeApiProvider, storage)
+
     suspend fun sync() {
         val round = sessionLock.withLock { session }
         publish(round, SyncState.Syncing())
@@ -232,8 +234,9 @@ class TransactionSyncer internal constructor(
             if (reachedSynced || exhausted) break
         }
 
+        val restored = depositedSwaps.restore(updated)
         storageMutex.withLock {
-            val stored = save(updated)
+            val stored = save(restored)
 
             // Page cap hit before connecting to already-synced history: remember where to
             // resume so the older history is backfilled instead of silently skipped.
@@ -278,8 +281,9 @@ class TransactionSyncer internal constructor(
             }
         }
 
+        val restored = depositedSwaps.restore(updated)
         storageMutex.withLock {
-            val stored = save(updated)
+            val stored = save(restored)
             storage.saveBackfillPageToken(token)
 
             if (stored.isNotEmpty()) {
@@ -310,7 +314,8 @@ class TransactionSyncer internal constructor(
         }
 
         if (refreshed.isNotEmpty()) {
-            storageMutex.withLock { _transactionsFlow.emit(save(refreshed)) }
+            val restored = depositedSwaps.restore(refreshed)
+            storageMutex.withLock { _transactionsFlow.emit(save(restored)) }
         }
     }
 }

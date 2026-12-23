@@ -14,7 +14,7 @@ internal object SenderFee {
     private const val AMOUNT = "amount"
     private const val TX_BY_HASH = "tx by hash"
     private const val MSG_SEND = ".MsgSend"
-    private const val MSG_DEPOSIT = ".MsgDeposit"
+    internal const val MSG_DEPOSIT = ".MsgDeposit"
     private val coinPattern = Regex("^(\\d+)([a-zA-Z][a-zA-Z0-9/:._~-]*)$")
 
     private class Transfer(val sender: String, val amount: String)
